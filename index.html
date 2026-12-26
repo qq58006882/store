@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超吉門市回報系統</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#3f384b">
+<meta name="apple-mobile-web-app-title" content="超吉門市回報">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+// 系統網址。只有改成新的部署、網址不同時才需要修改這一行
+var SYSTEM = 'https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec';
+// 從桌面圖示打開：直接進入系統
+var GO = /[?&]go=1/.test(location.search) || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+if (GO) location.replace(SYSTEM);
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#3f384b;color:#2d2735;font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:grid;place-items:center;padding:20px}
+main{background:#fff;border-radius:20px;padding:24px;width:min(420px,100%);display:grid;gap:18px}
+img{width:112px;height:112px;margin:0 auto;display:block}h1{font-size:24px;line-height:1.3;margin:0;text-align:center}h2{font-size:18px;margin:0}
+a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:99px;background:#75678b;color:#fff;font-weight:700;text-decoration:none}a:focus-visible{outline:3px solid #b3a2c9;outline-offset:2px}
+section{border-top:1px solid #e4dee8;padding-top:16px;display:grid;gap:8px}ol{margin:0;padding-left:1.4em;display:grid;gap:6px}p{margin:0}
+.warn{background:#f5ebde;color:#6d4722;border:1px solid #d5b48e;border-radius:12px;padding:12px 14px;font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <img src="icon-512.png" alt="品牌標誌" width="112" height="112">
+  <h1>超吉門市回報系統</h1>
+  <a id="open" href="https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec">開啟系統</a>
+  <p class="warn" id="inapp" hidden>目前是在 App 裡面開啟，無法加到桌面。請從選單選「用預設瀏覽器開啟」。</p>
+  <section id="ios" class="how"><h2>iPhone：加到桌面</h2><ol><li>用 Safari 打開這一頁</li><li>按「分享」按鈕（方框加向上箭頭）</li><li>往下找，選「加入主畫面」</li><li>有「以網頁 App 開啟」的開關時，請關掉</li><li>按「加入」</li></ol></section>
+  <section id="android" class="how"><h2>Android：加到桌面</h2><ol><li>用 Chrome 打開這一頁</li><li>按右上角的「⋮」</li><li>選「加到主畫面」</li><li>按「新增」</li></ol></section>
+</main>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  if (GO) { document.querySelectorAll('.how').forEach(function (s) { s.hidden = true; }); return; }
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  if (ios) $('android').hidden = true; else if (android) $('ios').hidden = true;
+  if (/ Line\/|FBAN|FBAV|Instagram|MicroMessenger/.test(ua)) { $('inapp').hidden = false; return; }
+  // 加到桌面時記住的是這個網址，之後點圖示就會直接進入系統
+  try { history.replaceState(null, '', location.pathname + '?go=1'); } catch (e) {}
+})();
+</script>
+</body>
+</html>
