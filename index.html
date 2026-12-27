@@ -14,36 +14,133 @@
 <script>
 // 系統網址。只有改成新的部署、網址不同時才需要修改這一行
 var SYSTEM = 'https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec';
-// 從桌面圖示打開：直接進入系統
-var GO = /[?&]go=1/.test(location.search) || navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-if (GO) location.replace(SYSTEM);
+var APP = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+var GO = /[?&]go=1/.test(location.search) || APP; // 從桌面圖示打開
+var CAN = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && 'caches' in window;
+if (GO && !CAN) location.replace(SYSTEM); // 不支援通知的（包括 iPhone 用書籤打開），直接進入系統
 </script>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#3f384b;color:#2d2735;font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:grid;place-items:center;padding:20px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:#3f384b;color:#2d2735;font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;display:grid;place-items:center;padding:20px}
 main{background:#fff;border-radius:20px;padding:24px;width:min(420px,100%);display:grid;gap:18px}
-img{width:112px;height:112px;margin:0 auto;display:block}h1{font-size:24px;line-height:1.3;margin:0;text-align:center}h2{font-size:18px;margin:0}
-a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:99px;background:#75678b;color:#fff;font-weight:700;text-decoration:none}a:focus-visible{outline:3px solid #b3a2c9;outline-offset:2px}
-section{border-top:1px solid #e4dee8;padding-top:16px;display:grid;gap:8px}ol{margin:0;padding-left:1.4em;display:grid;gap:6px}p{margin:0}
+img{width:112px;height:112px;margin:0 auto;display:block}.small img{width:72px;height:72px}h1{font-size:24px;line-height:1.3;margin:0;text-align:center}h2{font-size:18px;margin:0}
+a.go,button{font:inherit;display:flex;align-items:center;justify-content:center;min-height:52px;width:100%;border:0;border-radius:99px;background:#75678b;color:#fff;font-weight:700;text-decoration:none;cursor:pointer}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #b3a2c9;outline-offset:2px}
+button.b{background:#efebf2;color:#574b69}button.d{background:#f6e8e8;color:#9b3f48}button:disabled{opacity:.5}
+section{border-top:1px solid #e4dee8;padding-top:16px;display:grid;gap:10px}ol{margin:0;padding-left:1.4em;display:grid;gap:6px}p{margin:0}.s{color:#645b6e;font-size:14px}.c{text-align:center}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}input{font:inherit;font-size:16px;width:100%;min-height:46px;padding:8px 12px;border:1px solid #b9a9cc;border-radius:10px}
+.ok{color:#3f6b4a;font-weight:700}.err{color:#9b3f48;font-weight:700}
 .warn{background:#f5ebde;color:#6d4722;border:1px solid #d5b48e;border-radius:12px;padding:12px 14px;font-weight:700}
-[hidden]{display:none!important}
+form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
+<main id="main">
   <img src="icon-512.png" alt="品牌標誌" width="112" height="112">
   <h1>超吉門市回報系統</h1>
-  <a id="open" href="https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec">開啟系統</a>
+  <a class="go" id="open" href="https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec">開啟系統</a>
   <p class="warn" id="inapp" hidden>目前是在 App 裡面開啟，無法加到桌面。請從選單選「用預設瀏覽器開啟」。</p>
+  <div id="wait" hidden><p class="c" role="status">正在打開系統…</p><button class="b" id="stop" type="button">通知設定</button></div>
+  <button class="b" id="more" type="button" hidden>手機通知設定</button>
+  <section id="push" hidden>
+    <h2>手機通知</h2>
+    <form id="form"><p class="s">有新任務、新公告或快截止時，會通知這支手機。只要設定一次。</p>
+      <label>門市編號<input id="code" name="username" maxlength="40" autocomplete="username" autocapitalize="characters" required></label>
+      <label>PIN<input id="pass" type="password" name="password" maxlength="60" autocomplete="current-password" required></label>
+      <button id="on">開啟通知</button><button class="b" type="button" id="skip" hidden>先不要，直接打開系統</button></form>
+    <div id="set" hidden><p class="ok" id="who"></p><button class="b" type="button" id="test">傳一則測試通知</button><button class="b" type="button" id="again">換門市或重新開啟</button><button class="d" type="button" id="off">關閉通知</button></div>
+    <p id="msg" role="status" class="s"></p>
+  </section>
   <section id="how"><h2>手機加到桌面</h2><ol><li>用 Chrome 或 Safari 打開這一頁</li><li>按「分享」或「加入主畫面」按鈕</li><li>選「新增」或「加入」即可</li></ol></section>
 </main>
 <script>
 (function () {
   function $(id) { return document.getElementById(id); }
-  if (GO) { $('how').hidden = true; return; }
-  var ua = navigator.userAgent;
-  if (/ Line\/|FBAN|FBAV|Instagram|MicroMessenger/.test(ua)) { $('inapp').hidden = false; return; }
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function put(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+  function show(id, on) { $(id).hidden = !on; }
+  function say(t, c) { $('msg').textContent = t; $('msg').className = c || 's'; }
+  var ua = navigator.userAgent, timer = 0, left = false, reg = null, key = get('push_key');
+  var mine = null; try { mine = JSON.parse(get('push_me')); } catch (e) {}
+  function enter() { if (left) return; left = true; clearTimeout(timer); location.replace(SYSTEM); }
+  if (/ Line\/|FBAN|FBAV|Instagram|MicroMessenger/.test(ua)) { if (!GO) show('inapp', true); else enter(); return; }
   // 加到桌面時記住的是這個網址，之後點圖示就會直接進入系統
-  try { history.replaceState(null, '', location.pathname + '?go=1'); } catch (e) {}
+  if (!GO) try { history.replaceState(null, '', location.pathname + '?go=1'); } catch (e) {}
+  if (!CAN) return;
+
+  /* ---- 手機通知 ---- */
+  function bin(s) { var t = atob(s.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; }
+  function limit(p, ms) { return Promise.race([p, new Promise(function (y, n) { setTimeout(function () { n(new Error('連線逾時，請再試一次')); }, ms); })]); }
+  // 系統還沒更新到有通知功能的版本時，會拿到網頁而不是金鑰，這時就當作沒有這個功能
+  function loadKey() { return fetch(SYSTEM + '?push=key').then(function (r) { return r.json(); }).then(function (j) { if (!/^[\w-]{87}$/.test(j.key || '')) throw new Error('no key'); key = j.key; put('push_key', key); return key; }); }
+  function post(o) { return fetch(SYSTEM, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || '沒有完成，請再試一次'); return j.data; }); }
+  function pack(s) { var j = s.toJSON(); return { endpoint: s.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }; }
+  function save(name, s) { mine = { name: name, url: s.endpoint, at: Date.now() }; put('push_me', JSON.stringify(mine)); put('push_skip', ''); }
+  function sub() {
+    var opt = { userVisibleOnly: true, applicationServerKey: bin(key) };
+    return reg.pushManager.subscribe(opt).catch(function (e) { // 系統換過金鑰時，舊的要先取消
+      return reg.pushManager.getSubscription().then(function (o) { if (!o) throw e; return o.unsubscribe().then(function () { return reg.pushManager.subscribe(opt); }); });
+    });
+  }
+  function view(on) { // on：設定畫面；沒開啟過就顯示表單
+    clearTimeout(timer); show('wait', false); show('more', false); show('push', true); show('open', on || !GO); show('how', !GO); $('main').className = 'small';
+    show('set', on); show('form', !on); show('skip', !on && GO); if (on) $('who').textContent = '✓ ' + mine.name + '的通知已開啟';
+    if (!on && !$('code').value) $('code').value = get('push_code');
+    if (Notification.permission === 'denied') say('這支手機不允許通知。請到手機的設定打開「超吉門市回報」的通知，再回來按一次。', 'err');
+  }
+  function launch(ms) { show('open', false); show('how', false); show('wait', true); timer = setTimeout(enter, ms); }
+  $('stop').onclick = function () { clearTimeout(timer); say(''); if (key) view(!!mine); else loadKey().then(function () { view(!!mine); }, enter); };
+  $('more').onclick = function () { view(!!mine); $('push').scrollIntoView({ block: 'nearest' }); };
+  $('skip').onclick = function () { put('push_skip', '1'); enter(); };
+  $('again').onclick = function () { say(''); view(false); };
+  $('form').onsubmit = function (ev) {
+    ev.preventDefault();
+    var code = $('code').value.trim(), pass = $('pass').value, b = $('on'), ask = Notification.requestPermission(); // iPhone 要在按下的當下就詢問
+    if (!code || !pass) return;
+    b.disabled = true; b.textContent = '處理中…'; say('');
+    ask.then(function (v) {
+      if (v !== 'granted') throw new Error('沒有允許通知。請到手機的設定打開「超吉門市回報」的通知，再按一次。');
+      return limit(navigator.serviceWorker.ready, 10000);
+    }).then(function (r) { reg = r; return limit(sub(), 20000); }).then(function (s) {
+      return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s) }), 45000).then(function (d) {
+        save(d.name, s); put('push_code', code); $('pass').value = ''; view(true); say('完成。可以傳一則測試通知看看。', 'ok');
+      });
+    }).catch(function (e) { say(e.message && /[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; b.textContent = '開啟通知'; });
+  };
+  function work(b, fn) { b.disabled = true; say('處理中…'); fn().catch(function (e) { say(/[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; }); }
+  $('test').onclick = function () { work(this, function () { return limit(post({ action: 'test', endpoint: mine.url }), 45000).then(function () { say('已送出，幾秒內會收到「測試通知」。', 'ok'); }); }); };
+  $('off').onclick = function () { work(this, function () { return limit(post({ action: 'unsubscribe', endpoint: mine.url }), 45000).then(function () { return reg && reg.pushManager.getSubscription(); }).then(function (o) { return o && o.unsubscribe(); }).then(function () { mine = null; put('push_me', ''); put('push_skip', '1'); view(false); say('已關閉通知。', 'ok'); }); }); };
+
+  // 點了通知：sw.js 先記下來，這裡讀到就直接進入系統
+  function clicked() { return caches.open('push').then(function (c) { return c.match('click').then(function (r) { return r ? r.text() : ''; }).then(function (t) { if (!t) return false; return c.delete('click').then(function () { return Date.now() - Number(t) < 120000; }); }); }).catch(function () { return false; }); }
+  function wake() { clicked().then(function (y) { if (y) { left = false; enter(); } }); }
+  navigator.serviceWorker.addEventListener('message', wake);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { wake(); setTimeout(wake, 800); } });
+  addEventListener('pageshow', function (e) { if (e.persisted) { left = false; wake(); if (GO && $('wait').hidden === false) { clearTimeout(timer); timer = setTimeout(enter, 1500); } } });
+
+  // 確認這支手機的登記還有效；網路慢就不等
+  function healthy() {
+    if (!mine || Notification.permission !== 'granted') return Promise.resolve(false);
+    return reg.pushManager.getSubscription().then(function (s) {
+      if (!s) return false;
+      if (s.endpoint !== mine.url) return limit(post({ action: 'renew', old: mine.url, sub: pack(s) }), 6000).then(function (d) { save(d.name, s); return true; }, function (e) { return !/重新開啟/.test(e.message); });
+      if (Date.now() - mine.at < 3 * 864e5) return true;
+      return limit(post({ action: 'check', endpoint: s.endpoint }), 5000).then(function (d) { if (d.on) save(d.name, s); return d.on; }, function () { return true; });
+    }).catch(function () { return true; });
+  }
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (GO) { show('open', false); show('how', false); show('wait', true); timer = setTimeout(enter, 8000); } // 任何一步卡住，最多 8 秒就進入系統
+  clicked().then(function (y) {
+    if (y) return enter();
+    return limit(navigator.serviceWorker.ready, 4000).then(function (r) {
+      reg = r;
+      if (mine) return healthy().then(function (ok) {
+        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(1200); } else show('more', true); return; }
+        mine = null; put('push_me', '');
+        return loadKey().then(function () { if (!GO) return show('more', true); view(false); say('通知已失效（例如 PIN 換過），請重新開啟。', 'err'); });
+      });
+      if (GO && get('push_skip')) { clearTimeout(timer); return launch(1200); }
+      return limit(loadKey(), 5000).then(function () { if (GO) view(false); else show('more', true); });
+    });
+  }).catch(function () { if (GO) enter(); });
 })();
 </script>
 </body>
