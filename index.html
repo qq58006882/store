@@ -103,7 +103,7 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
         save(d.name, s); put('push_code', code); $('pass').value = ''; say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok'); setTimeout(enter, 1200);
       });
     }).catch(function (e) {
-      if (e.server) return say(e.message, 'err'); // 代碼或 PIN 不正確才停在這裡
+      if (e.server && /(代碼|編號|PIN|密碼).*不正確|次數過多|請輸入/.test(e.message)) return say(e.message, 'err'); // 代碼或 PIN 不正確才停在這裡
       say(/沒有允許/.test(e.message) ? e.message : '通知沒有開成功，先進入系統，下次再試…', 'err'); setTimeout(enter, 1500); // 開不了通知也要進得去
     }).then(function () { b.disabled = false; b.textContent = '進入系統'; });
   };
