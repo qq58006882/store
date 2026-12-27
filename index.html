@@ -116,7 +116,10 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
       if (v !== 'granted') { put('push_skip', '1'); throw new Error('no'); } // 下次不再問，要開啟時按「通知設定」
       return limit(navigator.serviceWorker.ready, 10000);
     }).then(function (r) { reg = r; return limit(sub(), 20000); }).then(function (s) {
-      return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s) }), 45000).then(function (d) { save(d.name, s); say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok'); return d.ticket; });
+      return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s) }), 45000).then(function (d) { save(d.name, s); say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok');
+        // 自動傳一則測試通知，讓門市當場知道收不收得到；不等結果
+        try { fetch(SYSTEM, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'test', endpoint: s.endpoint }) }).catch(function () {}); } catch (e) {}
+        return d.ticket; });
     }).catch(function (e) {
       if (bad(e)) throw e;
       say('這支手機沒有開啟通知，正在進入系統…');
@@ -153,11 +156,11 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
     return limit(navigator.serviceWorker.ready, 4000).then(function (r) {
       reg = r;
       if (mine) return healthy().then(function (ok) {
-        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(1200); } else show('more', !PHONE); return; }
+        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(2500); } else show('more', !PHONE); return; }
         mine = null; put('push_me', '');
         return loadKey().then(function () { if (!GO) return show('more', !PHONE); view(false); say('通知已失效（例如 PIN 換過），請重新開啟。', 'err'); });
       });
-      if (GO && get('push_skip')) { clearTimeout(timer); return launch(1200); }
+      if (GO && get('push_skip')) { clearTimeout(timer); return launch(2500); }
       return limit(loadKey(), 5000).then(function () { if (GO) view(false); else show('more', !PHONE); });
     });
   }).catch(function () { if (GO) enter(); });
