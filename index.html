@@ -17,6 +17,8 @@ var SYSTEM = 'https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F
 var APP = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 var GO = /[?&]go=1/.test(location.search) || APP; // 從桌面圖示打開
 var CAN = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && 'caches' in window;
+var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), PHONE = IOS || /Android/.test(navigator.userAgent), ASK = null;
+addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ASK = e; }); // Android：留到按下「加到桌面」時再跳出安裝視窗
 if (GO && !CAN) location.replace(SYSTEM); // 不支援通知的（包括 iPhone 用書籤打開），直接進入系統
 </script>
 <style>
@@ -29,7 +31,7 @@ section{border-top:1px solid #e4dee8;padding-top:16px;display:grid;gap:10px}ol{m
 label{display:grid;gap:4px;font-weight:700;font-size:15px}input{font:inherit;font-size:16px;width:100%;min-height:46px;padding:8px 12px;border:1px solid #b9a9cc;border-radius:10px}
 .ok{color:#3f6b4a;font-weight:700}.err{color:#9b3f48;font-weight:700}
 .warn{background:#f5ebde;color:#6d4722;border:1px solid #d5b48e;border-radius:12px;padding:12px 14px;font-weight:700}
-form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
+form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -38,6 +40,8 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
   <h1>超吉門市回報系統</h1>
   <a class="go" id="open" href="https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec">開啟系統</a>
   <p class="warn" id="inapp" hidden>目前是在 App 裡面開啟，無法加到桌面。請從選單選「用預設瀏覽器開啟」。</p>
+  <div id="join" hidden><button type="button" id="add">加到桌面</button><p class="c"><b>加到桌面後，才能使用並收到通知</b></p><p class="s c">已經加過的，請從桌面圖示打開</p></div>
+  <section id="guide" hidden><h2>照著做就完成</h2><ol id="steps"></ol></section>
   <div id="wait" hidden><p class="c" role="status">正在打開系統…</p><button class="b" id="stop" type="button">通知設定</button></div>
   <button class="b" id="more" type="button" hidden>手機通知設定</button>
   <section id="push" hidden>
@@ -61,9 +65,21 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
   var ua = navigator.userAgent, timer = 0, left = false, reg = null, key = get('push_key');
   var mine = null; try { mine = JSON.parse(get('push_me')); } catch (e) {}
   function enter() { if (left) return; left = true; clearTimeout(timer); location.replace(SYSTEM); }
-  if (/ Line\/|FBAN|FBAV|Instagram|MicroMessenger/.test(ua)) { if (!GO) show('inapp', true); else enter(); return; }
-  // 加到桌面時記住的是這個網址，之後點圖示就會直接進入系統
-  if (!GO) try { history.replaceState(null, '', location.pathname + '?go=1'); } catch (e) {}
+  if (/ Line\/|FBAN|FBAV|Instagram|MicroMessenger/.test(ua)) { if (GO) return enter(); show('inapp', true); if (PHONE) { show('open', false); show('how', false); } return; }
+  // 手機的瀏覽器：只能加到桌面，從圖示打開才進系統；電腦維持「開啟系統」
+  var icon = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#75678b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="分享" style="vertical-align:-5px"><path d="M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3"/></svg>';
+  function guide() {
+    $('steps').innerHTML = (IOS ? [/CriOS/.test(ua) ? '按網址列旁邊的分享 ' + icon : '按分享 ' + icon + '（沒看到就先按「⋯」）', '往下滑，選<b>「加入主畫面」</b>', '「以網頁 App 開啟」要<b>打開</b>，再按<b>「加入」</b>', '回到桌面，從圖示打開']
+      : ['按右上角的<b>「⋮」</b>', '選<b>「加到主畫面」</b>或<b>「安裝應用程式」</b>', '按<b>「安裝」</b>或<b>「新增」</b>', '回到桌面，從圖示打開']).map(function (x) { return '<li>' + x + '</li>'; }).join('');
+    show('guide', true); $('guide').scrollIntoView({ block: 'nearest' });
+  }
+  if (!GO && PHONE) { show('open', false); show('how', false); show('join', true); $('main').className = 'small'; }
+  $('add').onclick = function () {
+    if (!ASK) return guide(); // iPhone 不開放網頁自己加；Android 沒有跳出視窗時也用圖解
+    var e = ASK; ASK = null; e.prompt();
+    e.userChoice.then(function (r) { if (r.outcome !== 'accepted') guide(); }, guide);
+  };
+  addEventListener('appinstalled', function () { show('guide', false); $('join').innerHTML = '<p class="ok c">✓ 已加到桌面，請從桌面圖示打開</p>'; });
   if (!CAN) return;
 
   /* ---- 手機通知 ---- */
@@ -134,12 +150,12 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
     return limit(navigator.serviceWorker.ready, 4000).then(function (r) {
       reg = r;
       if (mine) return healthy().then(function (ok) {
-        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(1200); } else show('more', true); return; }
+        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(1200); } else show('more', !PHONE); return; }
         mine = null; put('push_me', '');
-        return loadKey().then(function () { if (!GO) return show('more', true); view(false); say('通知已失效（例如 PIN 換過），請重新開啟。', 'err'); });
+        return loadKey().then(function () { if (!GO) return show('more', !PHONE); view(false); say('通知已失效（例如 PIN 換過），請重新開啟。', 'err'); });
       });
       if (GO && get('push_skip')) { clearTimeout(timer); return launch(1200); }
-      return limit(loadKey(), 5000).then(function () { if (GO) view(false); else show('more', true); });
+      return limit(loadKey(), 5000).then(function () { if (GO) view(false); else show('more', !PHONE); });
     });
   }).catch(function () { if (GO) enter(); });
 })();
