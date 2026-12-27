@@ -45,7 +45,7 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
     <form id="form"><p class="s">有新任務、新公告或快截止時，會通知這支手機。只要設定一次。</p>
       <label>門市編號<input id="code" name="username" maxlength="40" autocomplete="username" autocapitalize="characters" required></label>
       <label>PIN<input id="pass" type="password" name="password" maxlength="60" autocomplete="current-password" required></label>
-      <button id="on">進入系統</button><button class="b" type="button" id="skip" hidden>先不要，直接打開系統</button></form>
+      <button id="on">進入系統</button></form>
     <div id="set" hidden><p class="ok" id="who"></p><button class="b" type="button" id="test">傳一則測試通知</button><button class="b" type="button" id="again">換門市或重新開啟</button><button class="d" type="button" id="off">關閉通知</button></div>
     <p id="msg" role="status" class="s"></p>
   </section>
@@ -71,7 +71,7 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
   function limit(p, ms) { return Promise.race([p, new Promise(function (y, n) { setTimeout(function () { n(new Error('連線逾時，請再試一次')); }, ms); })]); }
   // 系統還沒更新到有通知功能的版本時，會拿到網頁而不是金鑰，這時就當作沒有這個功能
   function loadKey() { return fetch(SYSTEM + '?push=key').then(function (r) { return r.json(); }).then(function (j) { if (!/^[\w-]{87}$/.test(j.key || '')) throw new Error('no key'); key = j.key; put('push_key', key); return key; }); }
-  function post(o) { return fetch(SYSTEM, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || '沒有完成，請再試一次'); return j.data; }); }
+  function post(o) { return fetch(SYSTEM, { method: 'POST', body: JSON.stringify(o) }).then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw Object.assign(new Error(j.error || '沒有完成，請再試一次'), { server: true }); return j.data; }); }
   function pack(s) { var j = s.toJSON(); return { endpoint: s.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }; }
   function save(name, s) { mine = { name: name, url: s.endpoint, at: Date.now() }; put('push_me', JSON.stringify(mine)); put('push_skip', ''); }
   function sub() {
@@ -82,14 +82,13 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
   }
   function view(on) { // on：設定畫面；沒開啟過就顯示表單
     clearTimeout(timer); show('wait', false); show('more', false); show('push', true); show('open', on || !GO); show('how', !GO); $('main').className = 'small';
-    show('set', on); show('form', !on); show('skip', !on && GO); if (on) $('who').textContent = '✓ ' + mine.name + '的通知已開啟';
+    show('set', on); show('form', !on); if (on) $('who').textContent = '✓ ' + mine.name + '的通知已開啟';
     if (!on && !$('code').value) $('code').value = get('push_code');
-    if (Notification.permission === 'denied') say('這支手機不允許通知。請到手機的設定打開「超吉門市回報」的通知，再回來按一次。', 'err');
+    if (Notification.permission === 'denied') say('這支手機目前不允許通知。要收通知，請到手機的設定打開「超吉門市回報」的通知。', 'err');
   }
   function launch(ms) { show('open', false); show('how', false); show('wait', true); timer = setTimeout(enter, ms); }
   $('stop').onclick = function () { clearTimeout(timer); say(''); if (key) view(!!mine); else loadKey().then(function () { view(!!mine); }, enter); };
   $('more').onclick = function () { view(!!mine); $('push').scrollIntoView({ block: 'nearest' }); };
-  $('skip').onclick = function () { put('push_skip', '1'); enter(); };
   $('again').onclick = function () { say(''); view(false); };
   $('form').onsubmit = function (ev) {
     ev.preventDefault();
@@ -97,13 +96,16 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
     if (!code || !pass) return;
     b.disabled = true; b.textContent = '處理中…'; say('');
     ask.then(function (v) {
-      if (v !== 'granted') throw new Error('沒有允許通知。請到手機的設定打開「超吉門市回報」的通知，再按一次。');
+      if (v !== 'granted') { put('push_skip', '1'); throw new Error('沒有允許通知，直接進入系統…'); } // 下次不再問，要開啟時按「通知設定」
       return limit(navigator.serviceWorker.ready, 10000);
     }).then(function (r) { reg = r; return limit(sub(), 20000); }).then(function (s) {
       return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s) }), 45000).then(function (d) {
         save(d.name, s); put('push_code', code); $('pass').value = ''; say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok'); setTimeout(enter, 1200);
       });
-    }).catch(function (e) { say(e.message && /[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; b.textContent = '進入系統'; });
+    }).catch(function (e) {
+      if (e.server) return say(e.message, 'err'); // 代碼或 PIN 不正確才停在這裡
+      say(/沒有允許/.test(e.message) ? e.message : '通知沒有開成功，先進入系統，下次再試…', 'err'); setTimeout(enter, 1500); // 開不了通知也要進得去
+    }).then(function () { b.disabled = false; b.textContent = '進入系統'; });
   };
   function work(b, fn) { b.disabled = true; say('處理中…'); fn().catch(function (e) { say(/[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; }); }
   $('test').onclick = function () { work(this, function () { return limit(post({ action: 'test', endpoint: mine.url }), 45000).then(function () { say('已送出，幾秒內會收到「測試通知」。', 'ok'); }); }); };
