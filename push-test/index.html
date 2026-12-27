@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推播測試</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#3f384b">
+<meta name="apple-mobile-web-app-title" content="推播測試">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#3f384b;color:#2d2735;font:16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+main{max-width:460px;margin:0 auto;display:grid;gap:12px}h1{color:#fff;font-size:22px;margin:8px 0 0}h2{font-size:17px;margin:0}p,ol{margin:0}ol{padding-left:1.4em}
+section{background:#fff;border-radius:18px;padding:18px;display:grid;gap:10px}
+button{font:inherit;font-weight:700;min-height:50px;border:0;border-radius:99px;background:#75678b;color:#fff;cursor:pointer}button:disabled{opacity:.45}button:focus-visible{outline:3px solid #b3a2c9;outline-offset:2px}
+input{font:inherit;width:100%;min-height:46px;padding:8px 12px;border:1px solid #b9a9cc;border-radius:10px}
+.r{font-weight:700;overflow-wrap:anywhere}.ok{color:#3f6b4a}.no{color:#9b3f48}.s{color:#645b6e;font-size:14px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>推播測試</h1>
+  <section><h2>1　從桌面圖示打開</h2><p class="r" id="r1" role="status"></p>
+    <ol id="how"><li>用 Safari 打開這一頁</li><li>按「分享」，選「加入主畫面」</li><li>「以網頁 App 開啟」要<b>打開</b></li><li>按「加入」，再從桌面點「推播測試」圖示</li></ol></section>
+  <section><h2>2　允許通知</h2><p class="s">按下後，手機會問是否允許，請選「允許」。</p><button id="b2">開啟通知</button><p class="r" id="r2" role="status"></p></section>
+  <section><h2>3　打開系統</h2><p class="s">登入後，把 App 完全關掉再打開，看是不是還保持登入。再打開一個任務，試試拍照後能不能預覽，<b>不用送出</b>。</p><button id="b3">打開回報系統</button></section>
+  <section><h2>4　真正的推播</h2><p class="s">按下後 15 秒發送，請立刻鎖定手機等通知。</p><label for="url">推播測試程式網址</label><input id="url" type="url" placeholder="https://script.google.com/…/exec" autocomplete="off"><button id="b4">15 秒後發送</button><p class="r" id="r4" role="status"></p></section>
+</main>
+<script>
+var SYSTEM = 'https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec';
+var PUSH = ''; // 固定的推播測試程式網址；空白時由下面的欄位輸入
+(function () {
+  function $(i) { return document.getElementById(i); }
+  function say(i, ok, t) { $(i).textContent = (ok === true ? '✓ ' : ok === false ? '✗ ' : '') + t; $(i).className = 'r ' + (ok === true ? 'ok' : ok === false ? 'no' : ''); }
+  var app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, reg = null;
+  if (/[?&]go=1/.test(location.search)) { history.replaceState(null, '', './'); location.href = SYSTEM; }
+  say('r1', app, app ? '正確，現在是從圖示打開' : '現在是在瀏覽器裡，請照下面步驟加到桌面'); $('how').hidden = app;
+  var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!can) { say('r2', false, app ? '這支手機不支援通知，請確認 iOS 版本' : '完成第 1 步後才能開啟'); $('b2').disabled = $('b4').disabled = true; }
+  else {
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'go') location.href = SYSTEM; });
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (r) { reg = r; }).catch(function (e) { say('r2', false, '無法啟動：' + e.message); });
+    if (Notification.permission === 'granted') say('r2', true, '已允許');
+    if (Notification.permission === 'denied') say('r2', false, '之前選了不允許，請到「設定 → 通知 → 推播測試」打開');
+  }
+  $('b2').onclick = function () {
+    Notification.requestPermission().then(function (v) {
+      if (v !== 'granted') return say('r2', false, '沒有允許，收不到通知');
+      if (!reg) return say('r2', false, '還在準備，請隔幾秒再按一次');
+      return reg.showNotification('超吉門市回報（測試）', { body: '通知已開啟，點這裡打開系統', icon: 'icon-192.png', tag: 'local', data: './?go=1' }).then(function () { say('r2', true, '已允許，應該會看到一則通知'); });
+    }).catch(function (e) { say('r2', false, '失敗：' + e.message); });
+  };
+  $('b3').onclick = function () { location.href = SYSTEM; };
+  try { $('url').value = PUSH || localStorage.getItem('push_url') || ''; } catch (e) { $('url').value = PUSH; }
+  // 金鑰先載好，按下按鈕後才能立刻訂閱
+  var key = '', from = '';
+  function load() { var u = $('url').value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) || u === SYSTEM || from === u) return Promise.resolve(); return fetch(u).then(function (r) { return r.json(); }).then(function (j) { key = j.key || ''; from = u; if (key) say('r4', true, '已連上測試程式，可以發送'); }).catch(function () { say('r4', false, '連不上測試程式，請確認網址，以及存取權是「所有人」'); }); }
+  $('url').addEventListener('input', load); load();
+  function bin(s) { var t = atob(s.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; }
+  $('b4').onclick = async function () {
+    var u = $('url').value.trim(), b = this;
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) return say('r4', false, '請先貼上推播測試程式的 /exec 網址');
+    if (u === SYSTEM) return say('r4', false, '這是正式系統的網址，請貼測試程式的網址');
+    if (Notification.permission !== 'granted') return say('r4', false, '請先完成第 2 步');
+    if (!reg) return say('r4', false, '還在準備，請隔幾秒再按一次');
+    try { localStorage.setItem('push_url', u); } catch (e) {}
+    b.disabled = true;
+    try {
+      say('r4', null, '準備中…');
+      if (from !== u) await load();
+      if (!key || from !== u) { b.disabled = false; return; }
+      var opt = { userVisibleOnly: true, applicationServerKey: bin(key) }, s;
+      try { s = await reg.pushManager.subscribe(opt); }
+      catch (e) { var old = await reg.pushManager.getSubscription(); if (!old) throw e; await old.unsubscribe(); s = await reg.pushManager.subscribe(opt); } // 測試程式換過金鑰
+      say('r4', null, '15 秒後發送，請現在鎖定手機');
+      var r = await (await fetch(u, { method: 'POST', body: JSON.stringify({ endpoint: s.endpoint, wait: 15 }) })).json();
+      if (r.ok) say('r4', true, '已發送（' + r.code + '），手機應該會收到'); else say('r4', false, '沒有送出：' + (r.error || '代碼 ' + r.code));
+    } catch (e) { say('r4', null, '連線中斷：' + e.message + '。鎖定手機時可能會這樣，請以有沒有收到通知為準'); }
+    b.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>
