@@ -24,7 +24,7 @@ if (GO && !CAN) location.replace(SYSTEM); // 不支援通知的（包括 iPhone 
 main{background:#fff;border-radius:20px;padding:24px;width:min(420px,100%);display:grid;gap:18px}
 img{width:112px;height:112px;margin:0 auto;display:block}.small img{width:72px;height:72px}h1{font-size:24px;line-height:1.3;margin:0;text-align:center}h2{font-size:18px;margin:0}
 a.go,button{font:inherit;display:flex;align-items:center;justify-content:center;min-height:52px;width:100%;border:0;border-radius:99px;background:#75678b;color:#fff;font-weight:700;text-decoration:none;cursor:pointer}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #b3a2c9;outline-offset:2px}
-button.b{background:#efebf2;color:#574b69}button.d{background:#f6e8e8;color:#9b3f48}button:disabled{opacity:.5}
+button.b{background:#efebf2;color:#574b69}button:disabled{opacity:.5}
 section{border-top:1px solid #e4dee8;padding-top:16px;display:grid;gap:10px}ol{margin:0;padding-left:1.4em;display:grid;gap:6px}p{margin:0}.s{color:#645b6e;font-size:14px}.c{text-align:center}
 label{display:grid;gap:4px;font-weight:700;font-size:15px}input{font:inherit;font-size:16px;width:100%;min-height:46px;padding:8px 12px;border:1px solid #b9a9cc;border-radius:10px}
 .ok{color:#3f6b4a;font-weight:700}.err{color:#9b3f48;font-weight:700}
@@ -46,7 +46,7 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
       <label>門市編號<input id="code" name="username" maxlength="40" autocomplete="username" autocapitalize="characters" required></label>
       <label>PIN<input id="pass" type="password" name="password" maxlength="60" autocomplete="current-password" required></label>
       <button id="on">進入系統</button></form>
-    <div id="set" hidden><p class="ok" id="who"></p><button class="b" type="button" id="test">傳一則測試通知</button><button class="b" type="button" id="again">換門市或重新開啟</button><button class="d" type="button" id="off">關閉通知</button></div>
+    <div id="set" hidden><p class="ok" id="who"></p><button class="b" type="button" id="test">傳一則測試通知</button><button class="b" type="button" id="again">換門市或重新開啟</button></div>
     <p id="msg" role="status" class="s"></p>
   </section>
   <section id="how"><h2>手機加到桌面</h2><ol><li>用 Chrome 或 Safari 打開這一頁</li><li>按「分享」或「加入主畫面」按鈕</li><li>選「新增」或「加入」即可</li></ol></section>
@@ -109,7 +109,6 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
   };
   function work(b, fn) { b.disabled = true; say('處理中…'); fn().catch(function (e) { say(/[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; }); }
   $('test').onclick = function () { work(this, function () { return limit(post({ action: 'test', endpoint: mine.url }), 45000).then(function () { say('已送出，幾秒內會收到「測試通知」。', 'ok'); }); }); };
-  $('off').onclick = function () { work(this, function () { return limit(post({ action: 'unsubscribe', endpoint: mine.url }), 45000).then(function () { return reg && reg.pushManager.getSubscription(); }).then(function (o) { return o && o.unsubscribe(); }).then(function () { mine = null; put('push_me', ''); put('push_skip', '1'); view(false); say('已關閉通知。', 'ok'); }); }); };
 
   // 點了通知：sw.js 先記下來，這裡讀到就直接進入系統
   function clicked() { return caches.open('push').then(function (c) { return c.match('click').then(function (r) { return r ? r.text() : ''; }).then(function (t) { if (!t) return false; return c.delete('click').then(function () { return Date.now() - Number(t) < 120000; }); }); }).catch(function () { return false; }); }
