@@ -45,7 +45,7 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
     <form id="form"><p class="s">有新任務、新公告或快截止時，會通知這支手機。只要設定一次。</p>
       <label>門市編號<input id="code" name="username" maxlength="40" autocomplete="username" autocapitalize="characters" required></label>
       <label>PIN<input id="pass" type="password" name="password" maxlength="60" autocomplete="current-password" required></label>
-      <button id="on">開啟通知</button><button class="b" type="button" id="skip" hidden>先不要，直接打開系統</button></form>
+      <button id="on">進入系統</button><button class="b" type="button" id="skip" hidden>先不要，直接打開系統</button></form>
     <div id="set" hidden><p class="ok" id="who"></p><button class="b" type="button" id="test">傳一則測試通知</button><button class="b" type="button" id="again">換門市或重新開啟</button><button class="d" type="button" id="off">關閉通知</button></div>
     <p id="msg" role="status" class="s"></p>
   </section>
@@ -101,9 +101,9 @@ form,#set,#wait{display:grid;gap:12px}[hidden]{display:none!important}
       return limit(navigator.serviceWorker.ready, 10000);
     }).then(function (r) { reg = r; return limit(sub(), 20000); }).then(function (s) {
       return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s) }), 45000).then(function (d) {
-        save(d.name, s); put('push_code', code); $('pass').value = ''; view(true); say('完成。可以傳一則測試通知看看。', 'ok');
+        save(d.name, s); put('push_code', code); $('pass').value = ''; say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok'); setTimeout(enter, 1200);
       });
-    }).catch(function (e) { say(e.message && /[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; b.textContent = '開啟通知'; });
+    }).catch(function (e) { say(e.message && /[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; b.textContent = '進入系統'; });
   };
   function work(b, fn) { b.disabled = true; say('處理中…'); fn().catch(function (e) { say(/[\u4e00-\u9fff]/.test(e.message) ? e.message : '沒有成功，請檢查網路後再試一次', 'err'); }).then(function () { b.disabled = false; }); }
   $('test').onclick = function () { work(this, function () { return limit(post({ action: 'test', endpoint: mine.url }), 45000).then(function () { say('已送出，幾秒內會收到「測試通知」。', 'ok'); }); }); };
