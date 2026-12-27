@@ -28,7 +28,7 @@ input{font:inherit;width:100%;min-height:46px;padding:8px 12px;border:1px solid 
     <ol id="how"><li>用 Safari 打開這一頁</li><li>按「分享」，選「加入主畫面」</li><li>「以網頁 App 開啟」要<b>打開</b></li><li>按「加入」，再從桌面點「推播測試」圖示</li></ol></section>
   <section><h2>2　允許通知</h2><p class="s">按下後，手機會問是否允許，請選「允許」。</p><button id="b2">開啟通知</button><p class="r" id="r2" role="status"></p></section>
   <section><h2>3　打開系統</h2><p class="s">登入後，把 App 完全關掉再打開，看是不是還保持登入。再打開一個任務，試試拍照後能不能預覽，<b>不用送出</b>。</p><button id="b3">打開回報系統</button></section>
-  <section><h2>4　真正的推播</h2><p class="s">按下後 15 秒發送，請立刻鎖定手機等通知。</p><label for="url">推播測試程式網址</label><input id="url" type="url" placeholder="https://script.google.com/…/exec" autocomplete="off"><button id="b4">15 秒後發送</button><p class="r" id="r4" role="status"></p><p class="s" id="log" role="status"></p><p class="s">測試頁第 3 版</p></section>
+  <section><h2>4　真正的推播</h2><p class="s">按下後 15 秒發送，請立刻鎖定手機等通知。</p><label for="url">推播測試程式網址</label><input id="url" type="url" placeholder="https://script.google.com/…/exec" autocomplete="off"><button id="b4">15 秒後發送</button><p class="r" id="r4" role="status"></p><p class="s" id="log" role="status"></p><p class="s">測試頁第 4 版</p></section>
 </main>
 <script>
 var SYSTEM = 'https://script.google.com/macros/s/AKfycbyimNThP0suoULiC-tssJEYS8F_V5tXTsb5fwc1gNrWn_lCVC3baKNhih2gPSF0Tlv2/exec';
@@ -52,7 +52,9 @@ var PUSH = 'https://script.google.com/macros/s/AKfycbyQGa2kOcW2W3213UgvPub-jg-Fn
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(); setTimeout(check, 800); } });
   addEventListener('pageshow', check); addEventListener('focus', check);
-  say('r1', app, app ? '正確，現在是從圖示打開' : '現在是在瀏覽器裡，請照下面步驟加到桌面'); $('how').hidden = app;
+  var droid = /Android/i.test(navigator.userAgent);
+  if (droid && !app) { $('how').innerHTML = '<li>Android 用 Chrome 打開就能測，可以直接做第 2 步</li><li>要加到桌面：按右上角「⋮」，選「加到主畫面」或「安裝應用程式」</li>'; }
+  say('r1', app || (droid ? null : false), app ? '正確，現在是從圖示打開' : droid ? 'Android 不一定要加到桌面' : '現在是在瀏覽器裡，請照下面步驟加到桌面'); $('how').hidden = app;
   var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   if (!can) { say('r2', false, app ? '這支手機不支援通知，請確認 iOS 版本' : '完成第 1 步後才能開啟'); $('b2').disabled = $('b4').disabled = true; }
   else {
