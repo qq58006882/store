@@ -156,11 +156,11 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
     return limit(navigator.serviceWorker.ready, 4000).then(function (r) {
       reg = r;
       if (mine) return healthy().then(function (ok) {
-        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(2500); } else show('more', !PHONE); return; }
+        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(1000); } else show('more', !PHONE); return; }
         mine = null; put('push_me', '');
         return loadKey().then(function () { if (!GO) return show('more', !PHONE); view(false); say('通知已失效（例如 PIN 換過），請重新開啟。', 'err'); });
       });
-      if (GO && get('push_skip')) { clearTimeout(timer); return launch(2500); }
+      if (GO && get('push_skip')) { clearTimeout(timer); return launch(1000); }
       return limit(loadKey(), 5000).then(function () { if (GO) view(false); else show('more', !PHONE); });
     });
   }).catch(function () { if (GO) enter(); });
