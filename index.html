@@ -65,7 +65,23 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
   function say(t, c) { $('msg').textContent = t; $('msg').className = c || 's'; }
   var ua = navigator.userAgent, timer = 0, left = false, reg = null, key = get('push_key');
   var mine = null; try { mine = JSON.parse(get('push_me')); } catch (e) {}
-  function enter(t) { if (left) return; left = true; clearTimeout(timer); location.replace(SYSTEM + (typeof t === 'string' && t ? '?t=' + encodeURIComponent(t) : '')); } // t：一次性通行碼，帶著就不用再登入
+  function go(q) { door = null; location.replace(SYSTEM + q); }
+  // t：一次性通行碼，帶著就不用再登入
+  function enter(t) {
+    if (left) return; left = true; clearTimeout(timer);
+    if (typeof t === 'string' && t) return go('?t=' + encodeURIComponent(t));
+    if (!HOLD || !stay) return go('');
+    resume().then(function (r) { if (r || stay || !CAN) return go(r ? '?r=' + encodeURIComponent(r) : ''); left = false; once(); });
+  }
+  // iPhone 會清掉系統網頁裡的登入，所以由這一頁保管鑰匙，每次打開換一張通行碼。鑰匙失效才清掉；網路不通就照原本的方式進系統
+  var HOLD = IOS && APP, stay = HOLD ? get('stay') : '', door = null, lost = false;
+  function resume() {
+    if (!door || Date.now() - door.at > 40000) door = { at: Date.now(), p: limit(post({ action: 'resume', stay: stay }), 8000).then(function (d) { stay = d.stay; put('stay', stay); return d.ticket; }, function (e) { if (e.server && /重新登入/.test(e.message)) { stay = ''; lost = true; put('stay', ''); } return ''; }) };
+    return door.p;
+  }
+  function kept(d) { if (d.stay) { stay = d.stay; put('stay', stay); door = null; } return d.ticket; }
+  // 還沒有鑰匙或鑰匙失效的 iPhone：登入一次
+  function once() { clearTimeout(timer); view(false); if (lost) say('登入已失效（例如登出過或 PIN 換過），請重新登入。', 'err'); else say('請登入一次，以後從圖示打開就不用再輸入。'); }
   if (/ Line\/|FBAN|FBAV|Instagram|MicroMessenger/.test(ua)) { if (GO) return enter(); show('inapp', true); if (PHONE) { show('open', false); show('how', false); } return; }
   // 手機的瀏覽器：只能加到桌面，從圖示打開才進系統；電腦維持「開啟系統」
   var icon = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#75678b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="分享" style="vertical-align:-5px"><path d="M12 15V3M8 7l4-4 4 4M8 10H5v11h14V10h-3"/></svg>';
@@ -116,14 +132,14 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
       if (v !== 'granted') { put('push_skip', '1'); throw new Error('no'); } // 下次不再問，要開啟時按「通知設定」
       return limit(navigator.serviceWorker.ready, 10000);
     }).then(function (r) { reg = r; return limit(sub(), 20000); }).then(function (s) {
-      return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s) }), 45000).then(function (d) { save(d.name, s); say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok');
+      return limit(post({ action: 'subscribe', code: code, pass: pass, name: /iP(hone|ad|od)/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : '電腦', sub: pack(s), stay: HOLD }), 45000).then(function (d) { save(d.name, s); say('✓ ' + d.name + '的通知已開啟，正在進入系統…', 'ok');
         // 自動傳一則測試通知，讓門市當場知道收不收得到；不等結果
         try { fetch(SYSTEM, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'test', endpoint: s.endpoint }) }).catch(function () {}); } catch (e) {}
-        return d.ticket; });
+        return kept(d); });
     }).catch(function (e) {
       if (bad(e)) throw e;
       say('這支手機沒有開啟通知，正在進入系統…');
-      return limit(post({ action: 'login', code: code, pass: pass }), 45000).then(function (d) { return d.ticket; });
+      return limit(post({ action: 'login', code: code, pass: pass, stay: HOLD }), 45000).then(kept);
     }).then(function (t) { put('push_code', code); $('pass').value = ''; setTimeout(function () { enter(t); }, 800); }, function (e) {
       if (bad(e)) return say(e.message, 'err');
       say('連線不順，先進入系統…', 'err'); setTimeout(enter, 1500);
@@ -150,16 +166,17 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
     }).catch(function () { return true; });
   }
   navigator.serviceWorker.register('sw.js').catch(function () {});
-  if (GO) { show('open', false); show('how', false); show('wait', true); timer = setTimeout(enter, 8000); } // 任何一步卡住，最多 8 秒就進入系統
+  if (GO) { show('open', false); show('how', false); show('wait', true); timer = setTimeout(enter, 8000); if (HOLD && stay) resume(); } // 任何一步卡住，最多 8 秒就進入系統
   clicked().then(function (y) {
     if (y) return enter();
     return limit(navigator.serviceWorker.ready, 4000).then(function (r) {
       reg = r;
       if (mine) return healthy().then(function (ok) {
-        if (ok) { loadKey().catch(function () {}); if (GO) { clearTimeout(timer); launch(1000); } else show('more', !PHONE); return; }
+        if (ok) { loadKey().catch(function () {}); if (HOLD && !stay && !left) return once(); if (GO) { clearTimeout(timer); launch(1000); } else show('more', !PHONE); return; }
         mine = null; put('push_me', '');
         return loadKey().then(function () { if (!GO) return show('more', !PHONE); view(false); say('通知已失效（例如 PIN 換過），請重新開啟。', 'err'); });
       });
+      if (HOLD && !stay && !left && get('push_skip')) return once();
       if (GO && get('push_skip')) { clearTimeout(timer); return launch(1000); }
       return limit(loadKey(), 5000).then(function () { if (GO) view(false); else show('more', !PHONE); });
     });
