@@ -8,7 +8,8 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil((async () => {
-    try { await (await caches.open('push')).put('click', new Response(String(Date.now()))) } catch (x) {}
+    // aim：是哪一則通知，系統用來直接打開那個任務或公告。要先寫好，再寫 click
+    try { const c = await caches.open('push'); await c.put('aim', new Response(e.notification.tag || '')); await c.put('click', new Response(String(Date.now()))) } catch (x) {}
     for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
       if (!new URL(c.url).pathname.endsWith('/push-test/')) try { c.postMessage('go'); await c.focus(); return } catch (x) {}
     }

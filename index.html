@@ -65,7 +65,9 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
   function say(t, c) { $('msg').textContent = t; $('msg').className = c || 's'; }
   var ua = navigator.userAgent, timer = 0, left = false, reg = null, key = get('push_key');
   var mine = null; try { mine = JSON.parse(get('push_me')); } catch (e) {}
-  function go(q) { door = null; location.replace(SYSTEM + q); }
+  // aim：點了哪一則通知，帶給系統直接打開那個任務或公告
+  var aim = '';
+  function go(q) { var n = aim; door = null; aim = ''; location.replace(SYSTEM + q + (n ? (q ? '&' : '?') + 'n=' + encodeURIComponent(n) : '')); }
   // t：一次性通行碼，帶著就不用再登入
   function enter(t) {
     if (left) return; left = true; clearTimeout(timer);
@@ -149,7 +151,7 @@ form,#set,#wait,#join{display:grid;gap:12px}[hidden]{display:none!important}
   $('test').onclick = function () { work(this, function () { return limit(post({ action: 'test', endpoint: mine.url }), 45000).then(function () { say('已送出，幾秒內會收到「測試通知」。', 'ok'); }); }); };
 
   // 點了通知：sw.js 先記下來，這裡讀到就直接進入系統
-  function clicked() { return caches.open('push').then(function (c) { return c.match('click').then(function (r) { return r ? r.text() : ''; }).then(function (t) { if (!t) return false; return c.delete('click').then(function () { return Date.now() - Number(t) < 120000; }); }); }).catch(function () { return false; }); }
+  function clicked() { return caches.open('push').then(function (c) { return c.match('click').then(function (r) { return r ? r.text() : ''; }).then(function (t) { if (!t) return false; var ok = Date.now() - Number(t) < 120000; return c.match('aim').then(function (r) { return r ? r.text() : ''; }).then(function (a) { aim = ok && /^(NEW|DUE|BACK|BAD|NUDGE|NOTE|NREAD)\|[\w.#-]{1,60}(\||$)/.test(a) ? a.split('|').slice(0, 2).join('|') : ''; return c.delete('click'); }).then(function () { return ok; }); }); }).catch(function () { return false; }); }
   function wake() { clicked().then(function (y) { if (y) { left = false; enter(); } }); }
   navigator.serviceWorker.addEventListener('message', wake);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { wake(); setTimeout(wake, 800); } });
